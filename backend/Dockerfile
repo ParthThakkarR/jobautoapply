@@ -3,7 +3,7 @@ FROM node:20-alpine AS frontend-builder
 WORKDIR /frontend
 
 COPY frontend/web_dashboard/package*.json ./
-RUN npm ci
+RUN npm install
 
 COPY frontend/web_dashboard/ ./
 RUN npm run build
