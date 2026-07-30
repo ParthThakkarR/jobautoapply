@@ -176,6 +176,11 @@ def load_env():
     from dotenv import load_dotenv
     if ENV_PATH.exists():
         load_dotenv(ENV_PATH)
+    # Fallback: config/.env relative to project root
+    project_root = PACKAGE_DIR.parent.parent.parent
+    config_env = project_root / "config" / ".env"
+    if config_env.exists():
+        load_dotenv(config_env)
     # Also try CWD .env as fallback
     load_dotenv()
 

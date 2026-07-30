@@ -34,8 +34,8 @@ def _detect_provider() -> tuple[str, str, str]:
 
     if gemini_key and not local_url:
         return (
-            "https://generativelanguage.googleapis.com/v1beta/openai",
-            model_override or "gemini-2.0-flash",
+            _GEMINI_NATIVE_BASE,
+            model_override or "gemini-2.5-flash",
             gemini_key,
         )
 
@@ -66,9 +66,9 @@ def _detect_provider() -> tuple[str, str, str]:
 _MAX_RETRIES = 5
 _TIMEOUT = 120  # seconds
 
-# Base wait on first 429/503 (doubles each retry, caps at 60s).
-# Gemini free tier is 15 RPM = 4s minimum between requests; 10s gives headroom.
-_RATE_LIMIT_BASE_WAIT = 10
+# Base wait on first 429/503 (doubles each retry, caps at 120s).
+# Gemini free tier is 15 RPM = 4s minimum between requests; 20s gives headroom for bursts.
+_RATE_LIMIT_BASE_WAIT = 20
 
 
 _GEMINI_COMPAT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -90,8 +90,8 @@ class LLMClient:
         self.api_key = api_key
         self._client = httpx.Client(timeout=_TIMEOUT)
         # True once we've confirmed the native Gemini API works for this model
-        self._use_native_gemini: bool = False
-        self._is_gemini: bool = base_url.startswith(_GEMINI_COMPAT_BASE)
+        self._use_native_gemini: bool = base_url.startswith(_GEMINI_NATIVE_BASE)
+        self._is_gemini: bool = base_url.startswith(_GEMINI_COMPAT_BASE) or base_url.startswith(_GEMINI_NATIVE_BASE)
 
     # -- Native Gemini API --------------------------------------------------
 
@@ -128,6 +128,7 @@ class LLMClient:
             "generationConfig": {
                 "temperature": temperature,
                 "maxOutputTokens": max_tokens,
+                "thinkingConfig": {"thinkingBudget": 0},
             },
         }
         if system_parts:
@@ -240,7 +241,7 @@ class LLMClient:
                         except (ValueError, TypeError):
                             wait = _RATE_LIMIT_BASE_WAIT * (2 ** attempt)
                     else:
-                        wait = min(_RATE_LIMIT_BASE_WAIT * (2 ** attempt), 60)
+                        wait = min(_RATE_LIMIT_BASE_WAIT * (2 ** attempt), 120)
 
                     log.warning(
                         "LLM rate limited (HTTP %s). Waiting %ds before retry %d/%d. "
@@ -254,7 +255,7 @@ class LLMClient:
 
             except httpx.TimeoutException:
                 if attempt < _MAX_RETRIES - 1:
-                    wait = min(_RATE_LIMIT_BASE_WAIT * (2 ** attempt), 60)
+                    wait = min(_RATE_LIMIT_BASE_WAIT * (2 ** attempt), 120)
                     log.warning(
                         "LLM request timed out, retrying in %ds (attempt %d/%d)",
                         wait, attempt + 1, _MAX_RETRIES,

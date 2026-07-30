@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: jobautoapply-api
+    env: python
+    buildCommand: cd backend && pip install -e "."
+    startCommand: python -m jobautopilot.api.main
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORT
+        value: 8000
