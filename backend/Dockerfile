@@ -6,7 +6,7 @@ COPY frontend/web_dashboard/package*.json ./
 RUN npm install
 
 COPY frontend/web_dashboard/ ./
-RUN npm run build
+RUN VITE_API_URL="" npm run build
 
 FROM python:3.11-slim
 
